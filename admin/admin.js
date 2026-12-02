@@ -5,7 +5,6 @@
 
   let items = [];
   let editingId = null; // Zahl = bestehender Eintrag, "new" = neuer Eintrag
-  let bookingId = null; // Artikel, unter dem die Buchungszeile offen ist
   let filter = "";
 
   // Verlauf
@@ -124,7 +123,6 @@
     try { await api("/api/admin/logout", { method: "POST" }); } catch {}
     items = [];
     editingId = null;
-    bookingId = null;
     openLogs.clear();
     logCache.clear();
     showLogin();
@@ -169,8 +167,8 @@
   function askNote({ title, product, changes, okLabel = "Speichern", danger = false, placeholder, onSubmit }) {
     $("noteTitle").textContent = title;
     $("noteProduct").textContent = product || "";
-    $("noteChanges").innerHTML = (changes || []).map((c) => `<li>${esc(changeText(c))}</li>`).join("");
-    $("noteChanges").hidden = !changes?.length;
+    setNoteChanges(changes);
+    $("noteQty").hidden = true;
     $("noteText").value = "";
     $("noteText").placeholder = placeholder || "z. B. Verkauf an Kunde Müller, Rechnung 2026-017";
     $("noteError").textContent = "";
@@ -179,6 +177,11 @@
     noteSubmit = onSubmit;
     $("noteDialog").showModal();
     $("noteText").focus();
+  }
+
+  function setNoteChanges(changes) {
+    $("noteChanges").innerHTML = (changes || []).map((c) => `<li>${esc(changeText(c))}</li>`).join("");
+    $("noteChanges").hidden = !changes?.length;
   }
 
   $("noteForm").addEventListener("submit", async (e) => {
@@ -235,14 +238,14 @@
       <td class="num">${int.format(it.eingekauft)}</td>
       <td class="num">${int.format(it.verkauft)}</td>
       <td class="num"><div class="stock-ctl">
-        <button class="step" data-action="minus" type="button" title="1 Stück verkauft" aria-label="1 Stück verkauft"${
+        <button class="step" data-action="minus" type="button" title="Verkauf buchen" aria-label="Verkauf buchen"${
           stockOf(it) <= 0 ? " disabled" : ""
         }>−</button>
         ${stockBadge(stockOf(it))}
-        <button class="step" data-action="plus" type="button" title="1 Stück eingekauft" aria-label="1 Stück eingekauft">+</button>
+        <button class="step" data-action="plus" type="button" title="Einkauf buchen" aria-label="Einkauf buchen">+</button>
       </div></td>
       <td class="actions"><div class="row-actions">
-        <button class="icon-btn book${it.id === bookingId ? " active" : ""}" data-action="book" type="button">Buchen</button>
+        <button class="icon-btn book" data-action="book" type="button">Buchen</button>
         <button class="icon-btn" data-action="edit" type="button">Bearbeiten</button>
         <button class="icon-btn danger" data-action="delete" type="button">Löschen</button>
       </div></td>
@@ -264,20 +267,6 @@
       <td class="actions"><div class="row-actions">
         <button class="icon-btn save" data-action="save" type="button">Speichern</button>
         <button class="icon-btn" data-action="cancel" type="button">Abbrechen</button>
-      </div></td>
-    </tr>`;
-  }
-
-  // Zeile unter einem Artikel, um eine größere Menge ein- oder auszubuchen
-  function bookingRow(it) {
-    return `<tr class="booking" data-id="${it.id}">
-      <td colspan="9"><div class="booking-inner">
-        <strong>Buchung: ${esc(it.name)}</strong>
-        <label>Menge <input class="n" name="menge" type="number" min="1" step="1" value="1"></label>
-        <button class="icon-btn save" data-action="book-einkauf" type="button">+ Eingekauft buchen</button>
-        <button class="icon-btn save sell" data-action="book-verkauf" type="button">− Verkauft buchen</button>
-        <button class="icon-btn" data-action="book-cancel" type="button">Abbrechen</button>
-        <span class="muted booking-hint">Im Lager: ${int.format(stockOf(it))} Stück</span>
       </div></td>
     </tr>`;
   }
@@ -380,7 +369,7 @@
       .map((it) =>
         it.id === editingId
           ? editRow(it)
-          : viewRow(it) + (it.id === bookingId ? bookingRow(it) : "") + (openLogs.has(it.id) ? logRow(it) : "")
+          : viewRow(it) + (openLogs.has(it.id) ? logRow(it) : "")
       )
       .join("");
     if (!html) {
@@ -427,8 +416,6 @@
       const target = (focusedName && editing.querySelector(`[name="${focusedName}"]`)) || editing.querySelector("input");
       if (!$("noteDialog").open) target.focus();
     }
-    const booking = $("rows").querySelector("tr.booking input");
-    if (booking && !$("noteDialog").open) booking.select();
   }
 
   /* ---------- Buchungen (Einkauf / Verkauf) ---------- */
@@ -441,50 +428,111 @@
     toastTimer = setTimeout(() => (el.hidden = true), 3500);
   }
 
-  function book(id, art, menge) {
+  // Buchungsfenster: Art (Einkauf/Verkauf) und Menge wählen, Vorschau passt sich live an.
+  // art = "einkauf" | "verkauf" (von −/+) oder null (Knopf „Buchen“: man muss selbst wählen)
+  let booking = null; // { id, art }
+
+  function askBooking(id, art) {
     const it = items.find((x) => x.id === id);
     if (!it) return;
-    const feld = art === "einkauf" ? "eingekauft" : "verkauft";
-    const bestand = stockOf(it);
-    const bestandNeu = art === "einkauf" ? bestand + menge : bestand - menge;
-    if (bestandNeu < 0) {
-      setError(`${it.name}: Nicht genug im Lager – nur ${int.format(bestand)} Stück vorhanden.`);
-      return;
-    }
+    booking = { id, art };
     askNote({
-      title: art === "einkauf" ? `${int.format(menge)} Stück eingekauft` : `${int.format(menge)} Stück verkauft`,
-      product: `${it.name} (${it.artikelnummer})`,
-      changes: [
-        { feld, alt: it[feld], neu: it[feld] + menge },
-        { feld: "bestand", alt: bestand, neu: bestandNeu },
-      ],
-      okLabel: art === "einkauf" ? "Einkauf buchen" : "Verkauf buchen",
-      placeholder: art === "einkauf" ? "z. B. Lieferung von Lieferant XY, Bestellung 42" : "z. B. Verkauf an Kunde Müller, Rechnung 2026-017",
+      title: "",
+      product: `${it.name} (${it.artikelnummer}) · im Lager: ${int.format(stockOf(it))} Stück`,
       onSubmit: async (kommentar) => {
+        const check = bookingCheck();
+        if (check.error) throw new Error(check.error);
+        const { art: a, menge } = check;
         const { item } = await api(`/api/lager/${id}`, {
           method: "POST",
-          body: JSON.stringify({ art, menge, kommentar }),
+          body: JSON.stringify({ art: a, menge, kommentar }),
         });
         applyChange(item);
-        if (bookingId === id) bookingId = null;
         setError("");
         render();
-        toast(`${int.format(menge)} × ${item.name} als ${feld} gebucht – jetzt ${int.format(stockOf(item))} im Lager.`);
+        toast(
+          `${int.format(menge)} × ${item.name} als ${a === "einkauf" ? "eingekauft" : "verkauft"} gebucht – ` +
+            `jetzt ${int.format(stockOf(item))} im Lager.`
+        );
       },
     });
+    $("noteQty").hidden = false;
+    $("noteMenge").value = "1";
+    updateBookingPreview();
+    // Ohne vorgewählte Art zuerst die Art wählen, sonst direkt die Menge anpassen
+    if (art) {
+      $("noteMenge").focus();
+      $("noteMenge").select();
+    } else {
+      $("noteQty").querySelector("[data-art]").focus();
+    }
   }
 
-  function bookFromRow(tr, art) {
-    const input = tr.querySelector('[name="menge"]');
-    const menge = Number(input.value);
-    if (!Number.isInteger(menge) || menge < 1) {
-      input.setCustomValidity("Bitte eine ganze Zahl ab 1 eingeben");
-      input.reportValidity();
-      input.setCustomValidity("");
+  // Prüft Art und Menge der offenen Buchung
+  function bookingCheck() {
+    const it = items.find((x) => x.id === booking?.id);
+    if (!it) return { error: "Artikel nicht gefunden" };
+    if (!booking.art) return { error: "Bitte „+ Eingekauft“ oder „− Verkauft“ wählen." };
+    const menge = Number($("noteMenge").value);
+    if (!Number.isInteger(menge) || menge < 1) return { error: "Menge muss eine ganze Zahl ab 1 sein." };
+    if (booking.art === "verkauf" && menge > stockOf(it)) {
+      return { error: `Nicht genug im Lager – nur ${int.format(stockOf(it))} Stück vorhanden.` };
+    }
+    return { it, art: booking.art, menge };
+  }
+
+  function updateBookingPreview() {
+    const it = items.find((x) => x.id === booking?.id);
+    if (!it) return;
+    const art = booking.art;
+    for (const btn of $("noteQty").querySelectorAll("[data-art]")) {
+      btn.setAttribute("aria-checked", String(btn.dataset.art === art));
+    }
+    const menge = Number($("noteMenge").value);
+    const mengeText = Number.isInteger(menge) && menge > 0 ? int.format(menge) : "?";
+    $("noteTitle").textContent =
+      art === "einkauf" ? `${mengeText} Stück eingekauft` : art === "verkauf" ? `${mengeText} Stück verkauft` : "Buchen";
+    $("noteOk").textContent = art === "einkauf" ? "Einkauf buchen" : art === "verkauf" ? "Verkauf buchen" : "Buchen";
+    $("noteText").placeholder =
+      art === "einkauf" ? "z. B. Lieferung von Lieferant XY, Bestellung 42" : "z. B. Verkauf an Kunde Müller, Rechnung 2026-017";
+
+    const check = bookingCheck();
+    if (check.error) {
+      setNoteChanges([]);
+      $("noteError").textContent = art ? check.error : "";
+      $("noteOk").disabled = true;
       return;
     }
-    book(Number(tr.dataset.id), art, menge);
+    const feld = art === "einkauf" ? "eingekauft" : "verkauft";
+    const bestand = stockOf(it);
+    setNoteChanges([
+      { feld, alt: it[feld], neu: it[feld] + menge },
+      { feld: "bestand", alt: bestand, neu: art === "einkauf" ? bestand + menge : bestand - menge },
+    ]);
+    $("noteError").textContent = "";
+    $("noteOk").disabled = false;
   }
+
+  $("noteQty").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-art]");
+    if (!btn || !booking) return;
+    booking.art = btn.dataset.art;
+    updateBookingPreview();
+    $("noteMenge").focus();
+    $("noteMenge").select();
+  });
+  $("noteMenge").addEventListener("input", () => booking && updateBookingPreview());
+  // Enter in der Menge springt zur Beschreibung
+  $("noteMenge").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      $("noteText").focus();
+    }
+  });
+  $("noteDialog").addEventListener("close", () => {
+    booking = null;
+    $("noteOk").disabled = false;
+  });
 
   function updateCalc(tr) {
     const val = (n) => Number(tr.querySelector(`[name="${n}"]`).value) || 0;
@@ -496,7 +544,6 @@
   function startEdit(id) {
     if (editingId !== null && editingId !== id && !confirm("Ungespeicherte Änderungen verwerfen?")) return;
     editingId = id;
-    bookingId = null;
     render();
   }
 
@@ -593,7 +640,6 @@
         await api(`/api/lager/${id}`, { method: "DELETE", body: JSON.stringify({ kommentar }) });
         items = items.filter((x) => x.id !== id);
         openLogs.delete(id);
-        if (bookingId === id) bookingId = null;
         setError("");
         render();
         toast(`${it.name} gelöscht.`);
@@ -612,17 +658,9 @@
     else if (action === "delete") remove(id);
     else if (action === "save") save(tr);
     else if (action === "cancel") { editingId = null; render(); }
-    else if (action === "plus") book(id, "einkauf", 1);
-    else if (action === "minus") book(id, "verkauf", 1);
-    else if (action === "book") {
-      if (editingId !== null && !confirm("Ungespeicherte Änderungen verwerfen?")) return;
-      editingId = null;
-      bookingId = bookingId === id ? null : id;
-      render();
-    }
-    else if (action === "book-einkauf") bookFromRow(tr, "einkauf");
-    else if (action === "book-verkauf") bookFromRow(tr, "verkauf");
-    else if (action === "book-cancel") { bookingId = null; render(); }
+    else if (action === "plus") askBooking(id, "einkauf");
+    else if (action === "minus") askBooking(id, "verkauf");
+    else if (action === "book") askBooking(id, null);
     else if (action === "log") toggleLog(id);
     else if (action === "log-expand" || action === "log-collapse") {
       for (const entry of logCache.get(id)?.entries || []) {
@@ -651,8 +689,6 @@
   });
 
   $("rows").addEventListener("keydown", (e) => {
-    const bookingTr = e.target.closest("tr.booking");
-    if (bookingTr && e.key === "Escape") { bookingId = null; render(); return; }
     const tr = e.target.closest("tr.editing");
     if (!tr) return;
     if (e.key === "Enter") { e.preventDefault(); save(tr); }
@@ -667,7 +703,6 @@
   $("refreshBtn").addEventListener("click", () => {
     if (editingId !== null && !confirm("Ungespeicherte Änderungen verwerfen?")) return;
     editingId = null;
-    bookingId = null;
     load();
   });
   $("search").addEventListener("input", (e) => {
@@ -677,7 +712,7 @@
 
   // Änderungen der anderen Accounts automatisch holen (nicht während man selbst bearbeitet)
   setInterval(() => {
-    const busy = editingId !== null || bookingId !== null || $("noteDialog").open;
+    const busy = editingId !== null || $("noteDialog").open;
     if (!$("adminView").hidden && !busy && !document.hidden) load();
   }, 30000);
 

@@ -114,12 +114,14 @@ export async function onRequestPost({ request, env, params, data }) {
   // Die Datenbank zählt selbst hoch, damit gleichzeitige Buchungen nicht verloren gehen.
   // Ein Verkauf klappt nur, wenn genug im Lager ist.
   const feld = art === "einkauf" ? "eingekauft" : "verkauft";
-  const bestandAlt = art === "einkauf" ? "eingekauft - verkauft - ?" : "eingekauft - verkauft + ?";
+  const bestandAlt = art === "einkauf"
+    ? "eingekauft - verkauft - CAST(? AS INTEGER)"
+    : "eingekauft - verkauft + CAST(? AS INTEGER)";
   const now = Date.now();
 
   const [updated] = await env.DB.batch([
     env.DB.prepare(
-      `UPDATE lager SET ${feld} = ${feld} + ?, updated_at = ?, updated_by = ?
+      `UPDATE lager SET ${feld} = ${feld} + CAST(? AS INTEGER), updated_at = ?, updated_by = ?
        WHERE id = ?${art === "verkauf" ? " AND eingekauft - verkauft >= ?" : ""}
        RETURNING ${SELECT_FIELDS}`
     ).bind(...(art === "verkauf" ? [menge, now, data.username, id, menge] : [menge, now, data.username, id])),
@@ -128,7 +130,7 @@ export async function onRequestPost({ request, env, params, data }) {
       `INSERT INTO lager_log (lager_id, artikelnummer, name, aktion, aenderungen, kommentar, username, created_at)
        SELECT id, artikelnummer, name, ?,
          json_array(
-           json_object('feld', '${feld}', 'alt', ${feld} - ?, 'neu', ${feld}),
+           json_object('feld', '${feld}', 'alt', ${feld} - CAST(? AS INTEGER), 'neu', ${feld}),
            json_object('feld', 'bestand', 'alt', ${bestandAlt}, 'neu', eingekauft - verkauft)
          ),
          ?, ?, ?

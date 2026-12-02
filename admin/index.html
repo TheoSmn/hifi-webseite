@@ -79,7 +79,7 @@
       </table>
     </div>
     <p class="muted small" id="lastSync"></p>
-    <p class="muted small">Tipp: Mit <b>−</b> / <b>+</b> beim Lagerbestand bucht ihr schnell 1 Stück als verkauft bzw. eingekauft. Für größere Mengen „Buchen“ verwenden. Bei jeder Änderung fragt ein Fenster, was passiert ist – das steht dann im „Verlauf“ unter dem Produktnamen.</p>
+    <p class="muted small">Tipp: <b>−</b> / <b>+</b> beim Lagerbestand oder „Buchen“ öffnen ein Fenster, in dem ihr die Menge (z. B. 2 Stück) und den Grund eintragt. Bei jeder Änderung fragt ein Fenster, was passiert ist – das steht dann im „Verlauf“ unter dem Produktnamen.</p>
   </main>
 </div>
 
@@ -90,6 +90,16 @@
   <form method="dialog" id="noteForm">
     <h2 id="noteTitle">Was ist passiert?</h2>
     <p class="note-product" id="noteProduct"></p>
+    <div class="note-qty" id="noteQty" hidden>
+      <div class="seg" role="radiogroup" aria-label="Art der Buchung">
+        <button type="button" role="radio" data-art="einkauf" aria-checked="false">+ Eingekauft</button>
+        <button type="button" role="radio" data-art="verkauf" aria-checked="false">− Verkauft</button>
+      </div>
+      <label class="qty-label">Menge
+        <input id="noteMenge" type="number" min="1" step="1" value="1" inputmode="numeric">
+        <span>Stück</span>
+      </label>
+    </div>
     <ul class="note-changes" id="noteChanges"></ul>
     <label for="noteText">Beschreibung <span class="muted">(Pflicht, erscheint im Verlauf)</span></label>
     <textarea id="noteText" name="kommentar" rows="3" maxlength="500" minlength="3" required
