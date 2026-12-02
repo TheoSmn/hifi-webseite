@@ -10,7 +10,7 @@ export async function onRequest(context) {
 
   // Schreibende Anfragen nur als JSON (schützt zusätzlich vor fremden Formularen)
   const isJson = (request.headers.get("Content-Type") || "").includes("application/json");
-  if ((request.method === "POST" || request.method === "PUT") && !isJson) {
+  if (request.method !== "GET" && request.method !== "HEAD" && !isJson) {
     return json({ error: "Ungültige Anfrage" }, 415);
   }
 

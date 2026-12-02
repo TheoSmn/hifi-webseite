@@ -79,11 +79,28 @@
       </table>
     </div>
     <p class="muted small" id="lastSync"></p>
-    <p class="muted small">Tipp: Mit <b>−</b> / <b>+</b> beim Lagerbestand bucht ihr schnell 1 Stück als verkauft bzw. eingekauft. Für größere Mengen „Buchen“ verwenden.</p>
+    <p class="muted small">Tipp: Mit <b>−</b> / <b>+</b> beim Lagerbestand bucht ihr schnell 1 Stück als verkauft bzw. eingekauft. Für größere Mengen „Buchen“ verwenden. Bei jeder Änderung fragt ein Fenster, was passiert ist – das steht dann im „Verlauf“ unter dem Produktnamen.</p>
   </main>
 </div>
 
 <div class="toast" id="toast" role="status" hidden></div>
+
+<!-- Fenster: Was ist passiert? (bei jeder Änderung) -->
+<dialog class="note-dialog" id="noteDialog" aria-labelledby="noteTitle">
+  <form method="dialog" id="noteForm">
+    <h2 id="noteTitle">Was ist passiert?</h2>
+    <p class="note-product" id="noteProduct"></p>
+    <ul class="note-changes" id="noteChanges"></ul>
+    <label for="noteText">Beschreibung <span class="muted">(Pflicht, erscheint im Verlauf)</span></label>
+    <textarea id="noteText" name="kommentar" rows="3" maxlength="500" minlength="3" required
+      placeholder="z. B. Verkauf an Kunde Müller, Rechnung 2026-017"></textarea>
+    <p class="error" id="noteError" role="alert"></p>
+    <div class="note-actions">
+      <button class="btn btn-ghost btn-small" type="button" id="noteCancel">Abbrechen</button>
+      <button class="btn btn-primary btn-small" type="submit" id="noteOk">Speichern</button>
+    </div>
+  </form>
+</dialog>
 
 <script src="admin.js"></script>
 </body>

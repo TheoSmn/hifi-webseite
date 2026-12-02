@@ -32,7 +32,7 @@ body {
 h1 { font-size: 1.75rem; letter-spacing: -0.02em; margin: 0 0 6px; }
 .muted { color: var(--gray-600); margin: 0; }
 .small { font-size: 0.85rem; margin-top: 12px; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Buttons */
 .btn {
@@ -105,7 +105,7 @@ input:focus { outline: 2px solid var(--yellow); outline-offset: 0; border-color:
 .stat-value { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
 
 /* Tabelle */
-.table-scroll { overflow-x: auto; background: var(--white); border-radius: var(--radius-md); box-shadow: var(--shadow-card); }
+.table-scroll { position: relative; overflow-x: auto; background: var(--white); border-radius: var(--radius-md); box-shadow: var(--shadow-card); }
 table.lager { width: 100%; border-collapse: collapse; font-size: 0.92rem; min-width: 960px; }
 .lager th, .lager td { padding: 12px 8px; text-align: left; border-bottom: 1px solid var(--gray-100); vertical-align: middle; }
 .lager thead th {
@@ -163,7 +163,86 @@ table.lager { width: 100%; border-collapse: collapse; font-size: 0.92rem; min-wi
 .lager tfoot td { font-weight: 800; background: var(--gray-50); border-bottom: none; }
 .lager .empty-row td { text-align: center; color: var(--gray-600); padding: 32px; }
 
+/* Verlauf-Link unter dem Produktnamen */
+.link-btn {
+  font: inherit; font-size: 0.75rem; font-weight: 600; color: var(--ink-soft);
+  background: none; border: none; padding: 2px 0; margin-top: 2px; cursor: pointer; display: inline-block;
+}
+.link-btn:hover, .link-btn.active { color: var(--ink); text-decoration: underline; }
+.lager tr.log-open td { border-bottom-color: transparent; }
+
+/* Verlauf eines Produkts */
+.lager tr.log-row td { background: var(--gray-50); padding: 4px 10px 16px; }
+.lager tr.log-row:hover { background: none; }
+.log-panel { position: sticky; left: 10px; box-sizing: border-box; width: min(100%, calc(100vw - 72px)); background: var(--white); border: 1px solid var(--gray-300); border-radius: var(--radius-sm); padding: 14px 16px; white-space: normal; }
+.log-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.log-head .muted { font-size: 0.8rem; }
+.log-tools { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.log-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+
+.log-entry { border: 1px solid var(--gray-100); border-radius: var(--radius-sm); background: var(--white); }
+.log-entry[open] { border-color: var(--gray-300); }
+.log-entry summary {
+  display: flex; align-items: center; gap: 12px; padding: 9px 12px; cursor: pointer; list-style: none;
+  font-size: 0.875rem;
+}
+.log-entry summary::-webkit-details-marker { display: none; }
+.log-entry summary::before { content: "▸"; color: var(--gray-600); width: 10px; flex: none; }
+.log-entry[open] summary::before { content: "▾"; }
+.log-entry summary:hover { background: var(--gray-50); }
+.log-date { color: var(--gray-600); font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
+.log-user { font-weight: 600; white-space: nowrap; flex: none; }
+.log-text { color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.log-entry[open] .log-text { visibility: hidden; }
+
+.log-badge {
+  flex: none; font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+  background: var(--gray-100); color: var(--ink-soft); white-space: nowrap;
+}
+.log-badge.a-eingekauft { background: #e7f6ec; color: #1b6b35; }
+.log-badge.a-verkauft { background: #e8f0fe; color: #1a4fa0; }
+.log-badge.a-bearbeitet { background: var(--orange-bg); color: #8a5a00; }
+.log-badge.a-erstellt { background: var(--yellow); color: var(--black); }
+.log-badge.a-geloescht { background: var(--red-bg); color: var(--red); }
+
+.log-body { padding: 4px 12px 12px 34px; overflow-x: auto; }
+.log-comment { margin: 0 0 10px; white-space: pre-wrap; font-size: 0.9rem; }
+.log-changes { border-collapse: collapse; font-size: 0.85rem; }
+.log-changes th, .log-changes td { padding: 4px 10px; border-bottom: 1px solid var(--gray-100); text-align: left; }
+.log-changes th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gray-600); font-weight: 600; }
+.log-changes .num { text-align: right; font-variant-numeric: tabular-nums; }
+.log-changes .arrow { color: var(--gray-600); padding: 4px 2px; }
+.log-changes tr.log-stock td { font-weight: 700; }
+
+/* Fenster: Was ist passiert? */
+.note-dialog {
+  border: none; border-radius: var(--radius-lg); padding: 0; width: min(480px, calc(100% - 32px));
+  box-shadow: 0 30px 80px rgba(0,0,0,0.35); color: var(--ink);
+}
+.note-dialog::backdrop { background: rgba(0,0,0,0.45); }
+.note-dialog form { padding: 24px; display: grid; gap: 10px; }
+.note-dialog h2 { margin: 0; font-size: 1.25rem; letter-spacing: -0.01em; }
+.note-product { margin: 0; color: var(--gray-600); font-size: 0.9rem; }
+.note-changes {
+  margin: 4px 0; padding: 10px 14px 10px 30px; background: var(--gray-50); border-radius: var(--radius-sm);
+  font-size: 0.875rem; font-variant-numeric: tabular-nums; display: grid; gap: 3px;
+}
+.note-dialog label { font-weight: 600; font-size: 0.9rem; margin-top: 4px; }
+.note-dialog label .muted { font-weight: 400; font-size: 0.8rem; }
+.note-dialog textarea {
+  font: inherit; color: var(--ink); width: 100%; resize: vertical; min-height: 80px;
+  border: 1px solid var(--gray-300); border-radius: var(--radius-sm); padding: 10px 12px;
+}
+.note-dialog textarea:focus { outline: 2px solid var(--yellow); border-color: var(--black); }
+.note-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.btn-danger { background: var(--red); color: var(--white); }
+.btn-danger:hover { background: #a32015; }
+
 @media (max-width: 640px) {
+  .log-entry summary { flex-wrap: wrap; gap: 6px 10px; }
+  .log-text { flex-basis: 100%; }
+  .log-body { padding-left: 12px; }
+  .log-tools { margin-left: 0; }
   h1 { font-size: 1.4rem; }
   .topbar-title { display: none; }
   .user { flex: 1; text-align: right; }
